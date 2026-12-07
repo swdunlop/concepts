@@ -1,0 +1,2 @@
+# Compiled CLI binary (install via `go install .` instead of tracking here).
+/concepts
