@@ -17,10 +17,10 @@ Check whether `concepts` is available on `PATH`:
 command -v concepts
 ```
 
-If it is missing, install it from the `concepts` repository root:
+If it is missing, install it with Go:
 
 ```sh
-go install .
+go install swdunlop.dev/concepts@latest
 ```
 
 If `$(go env GOPATH)/bin` is not on `PATH`, mention that to the user so they can add it.
@@ -94,12 +94,12 @@ bundle (v0.3): a living record of the architecture, principles, observed
 research, and built behavior of this project, **as accepted by a human
 reviewer**, and why. Not plans, not speculation.
 
-- **Read it through `concepts`** (`concepts list`, `concepts show <id>`,
-  `concepts list -grep <re>`). It shows only concepts with a current human
-  verification (`verified` by `human:<id>` at or after `generated.at`).
-  Reading the rest takes `-unverified`, and what it shows is an unproven
-  claim: never cite one as established design or for/against a change. Read
-  the concepts a change touches before making it.
+- **Read it through `concepts`** (`concepts list`, `concepts search <query>`,
+  `concepts show <id>`, `concepts list -grep <re>`). It shows only concepts
+  with a current human verification (`verified` by `human:<id>` at or after
+  `generated.at`). Reading the rest takes `-unverified`, and what it shows is
+  an unproven claim: never cite one as established design or for/against a
+  change. Read the concepts a change touches before making it.
 - **Write or amend it**: use the `build-concepts` skill. Concepts document
   accepted principles, observed research, and built architecture or
   features—never plans, stubs, `status: draft`, `## Open` sections, or

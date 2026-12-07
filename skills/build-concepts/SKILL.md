@@ -7,7 +7,7 @@ description: Write, amend, move, or verify concepts in a project's OKF v0.3 conc
 
 Maintain `./concepts` as an Open Knowledge Format (OKF) v0.3 bundle (see `concepts/open-knowledge-format.md` when present in the repo, or `~/.agents/skills/init-concepts/references/open-knowledge-format.md`).
 
-**Read the concepts a change touches before making it.** Read them through `concepts` (`concepts list`, `concepts show <id>`, `concepts list -grep <re>`), which shows only human-accepted concepts by default.
+**Read the concepts a change touches before making it.** Read them through `concepts` (`concepts list`, `concepts search <query>`, `concepts show <id>`, `concepts list -grep <re>`), which shows only human-accepted concepts by default.
 
 ## Rules: proven and live
 
@@ -15,7 +15,7 @@ A concept documents **what is true and accepted**—accepted principles, observe
 
 - **Truth, not plans.** Document principles once decided, research once observed, and architecture or features once built. Never write a concept for unbuilt plans or speculative designs.
 - **Human-accepted.** Tests passing is not proof; human acceptance is. A concept is proven while it carries a `verified` event by a `human:<id>` actor that is not older than its `generated.at` (OKF §5.3). An agent's new concept starts unverified, and any change in meaning bumps `generated.at` and makes it unverified again until a human re-accepts it.
-- **Unproven is not authority.** `concepts/index.md`, `concepts list`, and `concepts show` leave unverified concepts out. Reading one takes `-unverified`, and it is read as an unproven claim. Never cite an unverified concept as authority or as a reason against a change.
+- **Unproven is not authority.** `concepts/index.md`, `concepts list`, `concepts search`, and `concepts show` leave unverified concepts out. Reading one takes `-unverified`, and it is read as an unproven claim. Never cite an unverified concept as authority or as a reason against a change.
 - **Live.** When code or architecture changes, update the affected concept in the same commit, or prune it. A concept describing code that no longer exists is dead wood regardless of its verification status.
 - **Not speculative.** No `## Open` sections, no `status: draft`, no stubs for concepts not yet written, no `TODO`, `TBD`, or `FIXME` outside code, and no hedging ("later", "eventually", "we may"). `concepts lint` rejects the mechanical forms.
 - **Rejected work is pruned.** When the human says a concept or behavior is wrong, fix whichever is wrong, or prune the concept. Never defend existing behavior with prose.

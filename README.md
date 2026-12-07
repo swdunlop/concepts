@@ -17,7 +17,7 @@ A Go CLI, reusable Go packages (`okf` and `search`), and agent skills (`init-con
 ### CLI
 
 ```sh
-go install .
+go install swdunlop.dev/concepts@latest
 ```
 
 ### Agent Skills
