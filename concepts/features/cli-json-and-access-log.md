@@ -4,6 +4,9 @@ title: "CLI JSON Output and Access Logging"
 description: "Structured -json responses and always-on JSONL access telemetry in the concepts CLI for editors, panels, and remote clients."
 tags: [cli, json, telemetry, access-log, feature]
 generated: {by: "antigravity/gemini-4-neon", at: "2026-12-08T03:32:00Z"}
+verified:
+  - {by: "human:swdunlop", at: "2026-12-08T03:34:09Z"}
+  - {by: "human:swdunlop", at: "2026-12-08T03:35:08Z"}
 ---
 
 # CLI JSON Output and Access Logging

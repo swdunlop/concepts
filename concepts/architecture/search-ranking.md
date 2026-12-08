@@ -4,6 +4,9 @@ title: "BM25 + Lexical Search Ranking"
 description: "Why swdunlop.dev/concepts/search blends non-negative Okapi BM25 with lexical coverage and title hits for small-to-medium concept corpora."
 tags: [search, bm25, ranking, architecture]
 generated: {by: "antigravity/gemini-4-neon", at: "2026-12-08T03:32:00Z"}
+verified:
+  - {by: "human:swdunlop", at: "2026-12-08T03:33:47Z"}
+  - {by: "human:swdunlop", at: "2026-12-08T03:35:08Z"}
 ---
 
 # BM25 + Lexical Search Ranking

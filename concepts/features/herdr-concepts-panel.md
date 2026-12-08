@@ -4,6 +4,9 @@ title: "Herdr Concepts Panel Integration"
 description: "Personal Herdr layout and GPUI-kit mods that auto-detect OKF concept bundles, surface live agent reads, diff changes, and verify concepts."
 tags: [herdr, ui, review, diff, feature]
 generated: {by: "antigravity/gemini-4-neon", at: "2026-12-08T03:32:00Z"}
+verified:
+  - {by: "human:swdunlop", at: "2026-12-08T03:34:10Z"}
+  - {by: "human:swdunlop", at: "2026-12-08T03:35:08Z"}
 ---
 
 # Herdr Concepts Panel Integration

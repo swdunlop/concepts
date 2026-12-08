@@ -4,6 +4,9 @@ title: "Read-Time Trust Boundary and OKF Package"
 description: "How swdunlop.dev/concepts enforces human acceptance at read time, preserves OKF v0.3 frontmatter losslessly, and lints concept bundles."
 tags: [okf, trust, architecture, lint]
 generated: {by: "antigravity/gemini-4-neon", at: "2026-12-08T03:32:00Z"}
+verified:
+  - {by: "human:swdunlop", at: "2026-12-08T03:34:04Z"}
+  - {by: "human:swdunlop", at: "2026-12-08T03:35:08Z"}
 ---
 
 # Read-Time Trust Boundary and OKF Package
