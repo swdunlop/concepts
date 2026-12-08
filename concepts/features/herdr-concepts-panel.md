@@ -1,0 +1,49 @@
+---
+type: Feature
+title: "Herdr Concepts Panel Integration"
+description: "Personal Herdr layout and GPUI-kit mods that auto-detect OKF concept bundles, surface live agent reads, diff changes, and verify concepts."
+tags: [herdr, ui, review, diff, feature]
+generated: {by: "antigravity/gemini-4-neon", at: "2026-12-08T03:32:00Z"}
+---
+
+# Herdr Concepts Panel Integration
+
+`herdr/` packages a personal `herdr-app` layout (`concepts.json`) and two GPUI-kit mods (`concepts` and `concepts-tabs`) that add a **Concepts** panel alongside Herdr's built-in **Files** and **Changes** panels.
+
+## Layout and Mounting Architecture
+
+Herdr overwrites its shipped layouts and mods (`main`, `sheet-tabs`) on every start, and panel-stack mods do not mount until first opened. To keep the integration update-safe and immediately live:
+
+- **`herdr/layouts/concepts.json`** clones `main` as a personal layout (`Herdr + Concepts`), swapping `sheet-tabs` for `concepts-tabs` and adding `concepts` (`bare: true`, `reviewer: "human:swdunlop"`) to the `panel-body` stack.
+- **`herdr/mods/concepts-tabs/`** is always mounted in the top tab bar and runs the lightweight availability, pending-count, and access-log probe on behalf of the active space.
+- **`herdr/mods/concepts/`** implements the right-hand panel itself.
+- Both mods stay self-contained inside their own directories (no cross-mod relative imports) and share cached probe, access-log, clear-timestamp, and pending-commit state through `globalThis[Symbol.for("herdr.concepts.v1")]`.
+- **`herdr/install.sh`** symlinks both mod folders and `concepts.json` into `${HERDR_APP_HOME:-~/.config/herdr-app}`; Herdr-generated `gpui-kit.d.ts` and `jsconfig.json` files inside `herdr/mods/*/` are gitignored.
+
+## Conditional Activation (Local and Remote Spaces)
+
+The **Concepts** tab-bar button appears only when **both** conditions hold on the active space's machine (`on: space.machine`):
+
+1. `concepts/index.md` exists at the git repository root (`git rev-parse --show-toplevel`) or `cwd` fallback. Checking `index.md` via `readTextFile` first avoids spawning any subprocess on repositories without a concept bundle.
+2. `concepts` is available on `$PATH` on that machine (verified by running `concepts pending -no-log -json`, which simultaneously populates the pending badge).
+
+Switching to a space that lacks either condition hides the **Concepts** button and automatically closes the panel if it was showing `concepts`.
+
+## Browsing, Live Activity, and Diffs
+
+- **List view**: Groups **Pending review** at top (with **Approve all** and per-row **Approve**) above **Verified** and toggleable **Deprecated**, with BM25 search via `concepts search -no-log -unverified -json`.
+- **Live agent activity**: Watches `~/.local/state/concepts` locally (and tails the remote state file over SSH on remote spaces) for [JSONL access events](cli-json-and-access-log.md). Maps `HC_TERMINAL_ID` back to `agents()`, `panes()`, or `terminals()` to badge which agent read or searched a concept, highlights recently accessed rows inline, pulses a dot on the tab-bar button, and exposes a collapsible **Agent activity** strip with clickable concept navigation, clickable agent-terminal focus (`pane.focus`), and a **Clear** button.
+- **Detail view**: Offers **`Read`** (`TextView.markdown` with in-bundle relative `.md` link navigation), **`Diff`** (`v_virtual_list` unified diff), and **`Source`** (read-only Markdown `Editor` showing raw frontmatter). Defaults to **`Diff`** for pending or uncommitted concepts and **`Read`** for clean verified concepts.
+- **Smart diff baselines**: Defaults to **Working** (working tree vs `HEAD`) when dirty, **Verified** (diff from the commit at/before the latest `human:` verification timestamp to working tree/`HEAD`, or full `+` lines if never verified) when clean and pending, and **Commit** (the latest git commit touching the file) when clean and verified. All three baselines are switchable via selector pills.
+
+## Verification and Git Commit Control
+
+- Clicking **Approve** (single concept) or **Approve all** runs `concepts verify -no-log -json -by <reviewer>` followed by `concepts lint -no-log -json`, displaying any lint issues in-panel and posting a Herdr toast.
+- Files are intentionally left unstaged so verification never alters git history silently or sweeps in unrelated work.
+- Verified concept paths plus `concepts/index.md` are tracked per bundle in memory; while dirty, a footer **Commit verified** button stages any newly untracked verified files and runs `git commit --only -- <paths>` so only the verification changes are committed.
+
+## Decisions
+
+- **2026-12-07**: Used a cloned layout + cloned tab-bar mod rather than mutating shipped `main`/`sheet-tabs` so Herdr upgrades never clobber the integration and badges appear before the panel is opened.
+- **2026-12-07**: Defaulted the panel's diff baseline to `Since verified` for clean pending concepts because agents following `build-concepts` commit concept updates alongside code before requesting human review, leaving `git diff HEAD` empty.
+- **2026-12-07**: Left verified files unstaged after `concepts verify` with an explicit `git commit --only` button rather than auto-committing immediately.

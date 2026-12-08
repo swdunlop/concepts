@@ -9,8 +9,8 @@ import (
 
 // An Event is an OKF §5.2 actor and time: the "generated" mapping or one "verified" entry.
 type Event struct {
-	By string `yaml:"by"`
-	At string `yaml:"at"`
+	By string `yaml:"by" json:"by"`
+	At string `yaml:"at" json:"at"`
 }
 
 // Generated returns the "generated" family and whether it is present with its required "by".

@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "palette": [
+    {
+      "title": "Toggle Concepts panel",
+      "command": "layout.select",
+      "args": { "stack": "panel-body", "child": "concepts" },
+      "words": "okf knowledge verify pending concepts"
+    }
+  ]
+}
