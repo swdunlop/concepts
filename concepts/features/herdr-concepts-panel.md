@@ -3,10 +3,11 @@ type: Feature
 title: "Herdr Concepts Panel Integration"
 description: "Personal Herdr layout and GPUI-kit mods that auto-detect OKF concept bundles, surface live agent reads, diff changes, and verify concepts."
 tags: [herdr, ui, review, diff, feature]
-generated: {by: "antigravity/gemini-4-neon", at: "2026-12-08T03:32:00Z"}
+generated: {by: "claude-code/claude-opus-5-5", at: "2026-12-08T16:17:14Z"}
 verified:
   - {by: "human:swdunlop", at: "2026-12-08T03:34:10Z"}
   - {by: "human:swdunlop", at: "2026-12-08T03:35:08Z"}
+  - {by: "human:swdunlop", at: "2026-12-08T16:17:32Z"}
 ---
 
 # Herdr Concepts Panel Integration
@@ -21,7 +22,8 @@ Herdr overwrites its shipped layouts and mods (`main`, `sheet-tabs`) on every st
 - **`herdr/mods/concepts-tabs/`** is always mounted in the top tab bar and runs the lightweight availability, pending-count, and access-log probe on behalf of the active space.
 - **`herdr/mods/concepts/`** implements the right-hand panel itself.
 - Both mods stay self-contained inside their own directories (no cross-mod relative imports) and share cached probe, access-log, clear-timestamp, and pending-commit state through `globalThis[Symbol.for("herdr.concepts.v1")]`.
-- **`herdr/install.sh`** symlinks both mod folders and `concepts.json` into `${HERDR_APP_HOME:-~/.config/herdr-app}`; Herdr-generated `gpui-kit.d.ts` and `jsconfig.json` files inside `herdr/mods/*/` are gitignored.
+- **`herdr/install.sh`** symlinks both mod folders and `concepts.json` into `${HERDR_APP_HOME:-~/.config/herdr-app}` (the same path on Linux and macOS); Herdr-generated `gpui-kit.d.ts` and `jsconfig.json` files inside `herdr/mods/*/` are gitignored.
+- Installing does not switch layouts. Both mods declare `"place": "none"`, so nothing appears until the layout is shown once per host with `herdr-app do layout.switch --name concepts` (or `ctrl-shift-l` to cycle layouts); Herdr remembers the choice in `shared.json` after that.
 
 ## Conditional Activation (Local and Remote Spaces)
 
