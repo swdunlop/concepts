@@ -28,3 +28,7 @@ reviewer**, and why. Not plans, not speculation.
   `superseded_by`.
 - **Keep it clean**: run `concepts index` and `concepts lint` after any
   change to `concepts/`.
+
+## Git
+
+- **Push to both remotes**: when pushing this repository, push to both `origin` and `github`.
