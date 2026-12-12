@@ -3,11 +3,12 @@ type: Feature
 title: "Herdr Concepts Panel Integration"
 description: "Personal Herdr layout and GPUI-kit mods that auto-detect OKF concept bundles, surface live agent reads, diff changes, and verify concepts."
 tags: [herdr, ui, review, diff, feature]
-generated: {by: "claude-code/claude-opus-5-5", at: "2026-12-08T16:17:14Z"}
+generated: {by: "antigravity/gemini-4-neon", at: "2026-12-12T21:41:12Z"}
 verified:
   - {by: "human:swdunlop", at: "2026-12-08T03:34:10Z"}
   - {by: "human:swdunlop", at: "2026-12-08T03:35:08Z"}
   - {by: "human:swdunlop", at: "2026-12-08T16:17:32Z"}
+  - {by: "human:swdunlop", at: "2026-12-12T22:54:30Z"}
 ---
 
 # Herdr Concepts Panel Integration
@@ -27,16 +28,16 @@ Herdr overwrites its shipped layouts and mods (`main`, `sheet-tabs`) on every st
 
 ## Conditional Activation (Local and Remote Spaces)
 
-The **Concepts** tab-bar button appears only when **both** conditions hold on the active space's machine (`on: space.machine`):
+The **Concepts** tab-bar button appears only when **both** conditions hold on the focused terminal's machine (`on: space.machine`, or the terminal's machine prefix when focusing an overlay/layout terminal block):
 
-1. `concepts/index.md` exists at the git repository root (`git rev-parse --show-toplevel`) or `cwd` fallback. Checking `index.md` via `readTextFile` first avoids spawning any subprocess on repositories without a concept bundle.
+1. `concepts/index.md` exists at the git repository root (`git rev-parse --show-toplevel`) or `cwd` fallback, anchored to the focused terminal's live folder (`terminal.show` replacement or focused pane `cwd`, falling back to another terminal pane in the active tab or space before `space.folder`). Checking `index.md` via `readTextFile` first avoids spawning any subprocess on repositories without a concept bundle.
 2. `concepts` is available on `$PATH` on that machine (verified by running `concepts pending -no-log -json`, which simultaneously populates the pending badge).
 
-Switching to a space that lacks either condition hides the **Concepts** button and automatically closes the panel if it was showing `concepts`.
+While probing a subdirectory inside an already-known git repository, `concepts-tabs` reuses the cached repo probe to avoid button flicker and `concepts` preserves the open concept detail, diff, search, and folder watch unless `git rev-parse --show-toplevel` resolves to a different bundle. Switching to a pane or space that lacks either condition hides the **Concepts** button and automatically closes the panel if it was showing `concepts`.
 
 ## Browsing, Live Activity, and Diffs
 
-- **List view**: Groups **Pending review** at top (with **Approve all** and per-row **Approve**) above **Verified** and toggleable **Deprecated**, with BM25 search via `concepts search -no-log -unverified -json`.
+- **List view**: Shows `Concepts · <repo>` in the header (with the resolved root path as a tooltip) whenever the resolved repository leaf differs from the active space name. Groups **Pending review** at top (with **Approve all** and per-row **Approve**) above **Verified** and toggleable **Deprecated**, with BM25 search via `concepts search -no-log -unverified -json`.
 - **Live agent activity**: Watches `~/.local/state/concepts` locally (and tails the remote state file over SSH on remote spaces) for [JSONL access events](cli-json-and-access-log.md). Maps `HC_TERMINAL_ID` back to `agents()`, `panes()`, or `terminals()` to badge which agent read or searched a concept, highlights recently accessed rows inline, pulses a dot on the tab-bar button, and exposes a collapsible **Agent activity** strip with clickable concept navigation, clickable agent-terminal focus (`pane.focus`), and a **Clear** button.
 - **Detail view**: Offers **`Read`** (`TextView.markdown` with in-bundle relative `.md` link navigation), **`Diff`** (`v_virtual_list` unified diff), and **`Source`** (read-only Markdown `Editor` showing raw frontmatter). Defaults to **`Diff`** for pending or uncommitted concepts and **`Read`** for clean verified concepts.
 - **Smart diff baselines**: Defaults to **Working** (working tree vs `HEAD`) when dirty, **Verified** (diff from the commit at/before the latest `human:` verification timestamp to working tree/`HEAD`, or full `+` lines if never verified) when clean and pending, and **Commit** (the latest git commit touching the file) when clean and verified. All three baselines are switchable via selector pills.
