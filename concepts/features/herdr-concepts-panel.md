@@ -3,7 +3,7 @@ type: Feature
 title: "Herdr Concepts Panel Integration"
 description: "Personal Herdr layout and GPUI-kit mods that auto-detect OKF concept bundles, surface live agent reads, diff changes, and verify concepts."
 tags: [herdr, ui, review, diff, feature]
-generated: {by: "antigravity/gemini-4-neon", at: "2026-12-12T21:41:12Z"}
+generated: {by: "antigravity/gemini-4-neon", at: "2026-12-12T23:42:36Z"}
 verified:
   - {by: "human:swdunlop", at: "2026-12-08T03:34:10Z"}
   - {by: "human:swdunlop", at: "2026-12-08T03:35:08Z"}
@@ -20,7 +20,7 @@ verified:
 Herdr overwrites its shipped layouts and mods (`main`, `sheet-tabs`) on every start, and panel-stack mods do not mount until first opened. To keep the integration update-safe and immediately live:
 
 - **`herdr/layouts/concepts.json`** clones `main` as a personal layout (`Herdr + Concepts`), swapping `sheet-tabs` for `concepts-tabs` and adding `concepts` (`bare: true`, `reviewer: "human:swdunlop"`) to the `panel-body` stack.
-- **`herdr/mods/concepts-tabs/`** is always mounted in the top tab bar and runs the lightweight availability, pending-count, and access-log probe on behalf of the active space.
+- **`herdr/mods/concepts-tabs/`** is always mounted in the top tab bar and runs the lightweight availability, pending-count, and access-log probe for the focused terminal's location (falling back to the active space).
 - **`herdr/mods/concepts/`** implements the right-hand panel itself.
 - Both mods stay self-contained inside their own directories (no cross-mod relative imports) and share cached probe, access-log, clear-timestamp, and pending-commit state through `globalThis[Symbol.for("herdr.concepts.v1")]`.
 - **`herdr/install.sh`** symlinks both mod folders and `concepts.json` into `${HERDR_APP_HOME:-~/.config/herdr-app}` (the same path on Linux and macOS); Herdr-generated `gpui-kit.d.ts` and `jsconfig.json` files inside `herdr/mods/*/` are gitignored.
@@ -30,7 +30,7 @@ Herdr overwrites its shipped layouts and mods (`main`, `sheet-tabs`) on every st
 
 The **Concepts** tab-bar button appears only when **both** conditions hold on the focused terminal's machine (`on: space.machine`, or the terminal's machine prefix when focusing an overlay/layout terminal block):
 
-1. `concepts/index.md` exists at the git repository root (`git rev-parse --show-toplevel`) or `cwd` fallback, anchored to the focused terminal's live folder (`terminal.show` replacement or focused pane `cwd`, falling back to another terminal pane in the active tab or space before `space.folder`). Checking `index.md` via `readTextFile` first avoids spawning any subprocess on repositories without a concept bundle.
+1. `concepts/index.md` exists at the git repository root (`git rev-parse --show-toplevel`) or `cwd` fallback, anchored to the focused terminal's live folder (`terminal.show` replacement or focused pane `cwd`, falling back to another terminal pane in the active tab or space before `space.folder`). Checking `index.md` via `readTextFile` immediately after resolving the root avoids spawning the subsequent `sh` canonicalization and `concepts` subprocesses on repositories without a concept bundle.
 2. `concepts` is available on `$PATH` on that machine (verified by running `concepts pending -no-log -json`, which simultaneously populates the pending badge).
 
 While probing a subdirectory inside an already-known git repository, `concepts-tabs` reuses the cached repo probe to avoid button flicker and `concepts` preserves the open concept detail, diff, search, and folder watch unless `git rev-parse --show-toplevel` resolves to a different bundle. Switching to a pane or space that lacks either condition hides the **Concepts** button and automatically closes the panel if it was showing `concepts`.
