@@ -18,15 +18,44 @@ const joinPath = (a, b) => `${a.replace(/\/+$/, "")}/${b.replace(/^\/+/, "")}`;
 
 function activeLocation() {
   const space = spaces().find(s => s.active), f = focused();
-  const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
+  const allPanes = panes();
+  const pane = f?.pane ? allPanes.find(p => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
+  let cwd = (f?.shown ? f.cwd : null) || pane?.cwd || f?.cwd || null;
+  if (!cwd && space) {
+    const activeTab = space.tabs?.find(t => t.active)?.id;
+    const tabIds = new Set((space.tabs ?? []).map(t => t.id));
+    cwd = (activeTab && allPanes.find(p => p.tab === activeTab && p.cwd)?.cwd)
+      || allPanes.find(p => tabIds.has(p.tab) && p.cwd)?.cwd
+      || space.folder;
+  }
+  return { cwd, on };
 }
 
 const locKey = () => {
   const { cwd, on } = activeLocation();
   return JSON.stringify([on ?? null, cwd ?? ""]);
 };
+
+function lookupProbe(on, cwd) {
+  const key = JSON.stringify([on ?? null, cwd ?? ""]);
+  const exact = store.probes.get(key);
+  if (exact) return exact;
+  if (!cwd) return null;
+  // While probing a subdirectory inside an already-known git repo, reuse the repo probe to avoid UI flicker.
+  let best = null;
+  for (const [k, probe] of store.probes) {
+    if (!probe?.available || !probe.isGit || !probe.root) continue;
+    let probeOn = null;
+    try { probeOn = JSON.parse(k)[0] ?? null; } catch { continue; }
+    if (probeOn !== (on ?? null)) continue;
+    const prefix = probe.root.endsWith("/") ? probe.root : probe.root + "/";
+    if (cwd === probe.root || cwd.startsWith(prefix)) {
+      if (!best || probe.root.length > best.root.length) best = probe;
+    }
+  }
+  return best;
+}
 
 function parseAccessLines(text) {
   if (!text) return [];
@@ -206,12 +235,16 @@ export default class Tabs extends View {
     cx.spawn(async cx => {
       try {
         let root = cwd;
+        let isGit = false;
         const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on }).catch(() => null);
-        if (top?.code === 0 && top.stdout.trim()) root = top.stdout.trim();
+        if (top?.code === 0 && top.stdout.trim()) {
+          root = top.stdout.trim();
+          isGit = true;
+        }
         const bundleDir = joinPath(root, "concepts");
         const idx = await readTextFile(joinPath(bundleDir, "index.md"), { on }).catch(() => null);
         if (idx === null) {
-          store.probes.set(key, { checkedAt: Date.now(), available: false, root, bundleDir, canonicalDir: bundleDir, pendingCount: 0, pendingIds: [] });
+          store.probes.set(key, { checkedAt: Date.now(), available: false, isGit, root, bundleDir, canonicalDir: bundleDir, pendingCount: 0, pendingIds: [] });
           store.version++;
           this.lastStoreVersion = store.version;
           return;
@@ -221,16 +254,17 @@ export default class Tabs extends View {
         if (real?.code === 0 && real.stdout.trim()) canonicalDir = real.stdout.trim();
         const pendRes = await exec("concepts", ["pending", "-no-log", "-json", "-dir", bundleDir], { cwd: root, on }).catch(() => null);
         if (!pendRes || pendRes.code !== 0) {
-          store.probes.set(key, { checkedAt: Date.now(), available: false, root, bundleDir, canonicalDir, pendingCount: 0, pendingIds: [] });
+          store.probes.set(key, { checkedAt: Date.now(), available: false, isGit, root, bundleDir, canonicalDir, pendingCount: 0, pendingIds: [] });
           store.version++;
           this.lastStoreVersion = store.version;
           return;
         }
         const pend = JSON.parse(pendRes.stdout || "[]");
-        this.watchBundle(bundleDir, on, cx);
+        if (locKey() === key) this.watchBundle(bundleDir, on, cx);
         store.probes.set(key, {
           checkedAt: Date.now(),
           available: true,
+          isGit,
           root,
           bundleDir,
           canonicalDir,
@@ -329,7 +363,9 @@ export default class Tabs extends View {
       const switching = this.space !== undefined;
       this.space = space.id;
       this.pending = null;
-      const want = enabled.includes(stored) ? stored : null;
+      const want = enabled.includes(stored)
+        ? stored
+        : (stored === "concepts" && conceptsProbe === null ? "concepts" : null);
       if (switching && want !== now) {
         this.showPanel(want, cx);
         return;
@@ -348,13 +384,13 @@ export default class Tabs extends View {
   }
 
   render(cx) {
-    const key = locKey();
-    const { on } = activeLocation();
+    const { cwd, on } = activeLocation();
+    const key = JSON.stringify([on ?? null, cwd ?? ""]);
     if (!checking() && key !== this.probeKey) {
       this.probeConcepts(cx, true);
       this.pollAccess(cx, false);
     }
-    const conceptsProbe = store.probes.get(key) ?? null;
+    const conceptsProbe = lookupProbe(on, cwd);
     const conceptsAvailable = Boolean(conceptsProbe?.available);
     const pendingCount = conceptsProbe?.pendingCount ?? 0;
     const recentAccess = this.hasRecentAccess(conceptsProbe, on);

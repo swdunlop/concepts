@@ -19,9 +19,18 @@ const wideGlyph = /[\p{Ideographic}\p{Emoji_Presentation}\p{Extended_Pictographi
 
 function location() {
   const space = spaces().find(s => s.active), f = focused();
-  const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
+  const allPanes = panes();
+  const pane = f?.pane ? allPanes.find(p => p.pane === f.pane) : null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  return { cwd: pane?.cwd || f?.cwd || space?.folder, on, space: space?.id };
+  let cwd = (f?.shown ? f.cwd : null) || pane?.cwd || f?.cwd || null;
+  if (!cwd && space) {
+    const activeTab = space.tabs?.find(t => t.active)?.id;
+    const tabIds = new Set((space.tabs ?? []).map(t => t.id));
+    cwd = (activeTab && allPanes.find(p => p.tab === activeTab && p.cwd)?.cwd)
+      || allPanes.find(p => tabIds.has(p.tab) && p.cwd)?.cwd
+      || space.folder;
+  }
+  return { cwd, on, space: space?.id };
 }
 
 const locKey = () => {
@@ -188,24 +197,34 @@ export default class Concepts extends View {
     }
   }
 
-  watchBundle(bundleDir, context, cx) {
-    if (checking() || context.on || context.watch?.dir === bundleDir) return;
-    context.watch?.pending?.cancel();
+  cancelBundleWatch() {
+    this.bundleWatch?.pending?.cancel();
+    this.bundleWatch = null;
+  }
+
+  watchBundle(bundleDir, on, cx) {
+    if (checking()) return;
+    if (on) {
+      this.cancelBundleWatch();
+      return;
+    }
+    if (this.bundleWatch?.dir === bundleDir) return;
+    this.cancelBundleWatch();
     const watch = { dir: bundleDir };
-    context.watch = watch;
+    this.bundleWatch = watch;
     cx.spawn(async cx => {
       try {
-        while (this.context === context && context.watch === watch) {
+        while (this.bundleWatch === watch) {
           watch.pending = watchFolder(bundleDir);
           const paths = await watch.pending;
-          if (paths.length && context.watch === watch && this.current(context)) {
-            context.dirtyAt = Date.now() + 1;
-            context.watchAt = Date.now() + 150;
+          if (paths.length && this.bundleWatch === watch && this.context && !this.context.on && this.context.bundleDir === bundleDir) {
+            this.context.dirtyAt = Date.now() + 1;
+            this.context.watchAt = Date.now() + 150;
             cx.notify();
           }
         }
       } catch {
-        if (context.watch === watch) context.watch = null;
+        if (this.bundleWatch === watch) this.bundleWatch = null;
       }
     });
   }
@@ -301,23 +320,50 @@ export default class Concepts extends View {
     return { available: true, root, isGit, bundleDir, canonicalDir };
   }
 
+  resetBundleState() {
+    this.concepts = [];
+    this.pendingMap = new Map();
+    this.dirtyMap = new Map();
+    this.searchResults = null;
+    this.query = "";
+    this.searchInput.set_value("");
+    this.closeDetail();
+    this.lintIssues = [];
+    this.error = null;
+    this.note = null;
+  }
+
   refresh(cx, force = false) {
     if (checking()) return;
     const { cwd, on } = location(), next = locKey();
     const visiting = next !== this.context?.key;
+    const prev = this.context;
+    const prevBundleKey = prev?.bundleKey ?? null;
+    const sameRootHint = Boolean(
+      visiting && prev?.available && prev.isGit && prev.on === on && prev.root && cwd &&
+      (cwd === prev.root || cwd.startsWith(prev.root.endsWith("/") ? prev.root : prev.root + "/"))
+    );
     if (visiting) {
-      this.context?.watch?.pending?.cancel();
-      this.context = { key: next, cwd, on, dirtyAt: 0, pollAt: 0, watchAt: 0 };
-      this.concepts = [];
-      this.pendingMap = new Map();
-      this.dirtyMap = new Map();
-      this.searchResults = null;
-      this.query = "";
-      this.searchInput.set_value("");
-      this.closeDetail();
-      this.lintIssues = [];
-      this.error = null;
-      this.note = null;
+      if (sameRootHint) {
+        this.context = {
+          key: next,
+          cwd,
+          on,
+          root: prev.root,
+          isGit: prev.isGit,
+          bundleDir: prev.bundleDir,
+          canonicalDir: prev.canonicalDir,
+          bundleKey: prev.bundleKey,
+          available: prev.available,
+          dirtyAt: 0,
+          pollAt: 0,
+          watchAt: 0,
+        };
+      } else {
+        this.cancelBundleWatch();
+        this.context = { key: next, cwd, on, dirtyAt: 0, pollAt: 0, watchAt: 0 };
+        this.resetBundleState();
+      }
       this.loading = false;
     }
     const context = this.context;
@@ -335,22 +381,26 @@ export default class Concepts extends View {
       try {
         const resolved = await this.resolveBundle(cwd, on);
         if (!this.current(context)) return;
+        const nextBundleKey = JSON.stringify([on ?? null, resolved.canonicalDir]);
+        const bundleChanged = Boolean(prevBundleKey && prevBundleKey !== nextBundleKey);
         context.root = resolved.root;
         context.isGit = resolved.isGit;
         context.bundleDir = resolved.bundleDir;
         context.canonicalDir = resolved.canonicalDir;
-        context.bundleKey = JSON.stringify([on ?? null, resolved.canonicalDir]);
+        context.bundleKey = nextBundleKey;
         if (!resolved.available) {
+          this.cancelBundleWatch();
           context.available = false;
-          this.concepts = [];
-          this.pendingMap = new Map();
-          this.dirtyMap = new Map();
-          store.probes.set(context.key, { checkedAt: Date.now(), available: false, root: resolved.root, bundleDir: resolved.bundleDir, canonicalDir: resolved.canonicalDir, pendingCount: 0, pendingIds: [] });
+          this.resetBundleState();
+          store.probes.set(context.key, { checkedAt: Date.now(), available: false, isGit: resolved.isGit, root: resolved.root, bundleDir: resolved.bundleDir, canonicalDir: resolved.canonicalDir, pendingCount: 0, pendingIds: [] });
           store.version++;
           this.error = "No OKF concepts/ bundle in this project";
           return;
         }
-        this.watchBundle(resolved.bundleDir, context, cx);
+        if (bundleChanged) {
+          this.resetBundleState();
+        }
+        this.watchBundle(resolved.bundleDir, on, cx);
 
         // Run list + pending via concepts CLI (-no-log so Herdr never logs its own reads)
         let listRes, pendRes;
@@ -361,8 +411,10 @@ export default class Concepts extends View {
           ]);
         } catch (e) {
           if (!this.current(context)) return;
+          this.cancelBundleWatch();
           context.available = false;
-          store.probes.set(context.key, { checkedAt: Date.now(), available: false, root: resolved.root, bundleDir: resolved.bundleDir, canonicalDir: resolved.canonicalDir, pendingCount: 0, pendingIds: [] });
+          this.resetBundleState();
+          store.probes.set(context.key, { checkedAt: Date.now(), available: false, isGit: resolved.isGit, root: resolved.root, bundleDir: resolved.bundleDir, canonicalDir: resolved.canonicalDir, pendingCount: 0, pendingIds: [] });
           store.version++;
           this.error = "concepts CLI not found on PATH";
           return;
@@ -407,6 +459,7 @@ export default class Concepts extends View {
         store.probes.set(context.key, {
           checkedAt: Date.now(),
           available: true,
+          isGit: resolved.isGit,
           root: resolved.root,
           bundleDir: resolved.bundleDir,
           canonicalDir: resolved.canonicalDir,
@@ -938,21 +991,30 @@ export default class Concepts extends View {
       : [];
     const commitConceptCount = readyToCommit.filter(p => p !== "concepts/index.md").length;
 
+    const root = this.context?.root;
+    const projectLeaf = root ? root.replace(/\/+$/, "").split("/").filter(Boolean).pop() : null;
+    const activeSpace = spaces().find(s => s.active);
+    const headerTitle = (projectLeaf && projectLeaf !== activeSpace?.name)
+      ? `Concepts · ${projectLeaf}`
+      : "Concepts";
+
     return v_flex().size_full().min_h(0)
       .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
         .when(bare, e => e.text_size(12.5))
         .when(!bare, e => e.border_b(1).border_color(t.border))
-        .child((bare ? div().font_medium() : div().font_semibold()).child("Concepts"))
-        .when(this.concepts.length > 0, e => e.child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(String(this.concepts.filter(c => c.status !== "deprecated").length))))
+        .child((bare ? div().font_medium() : div().font_semibold()).id("concepts-header-title").min_w(0).truncate()
+          .when(Boolean(root), e => e.tooltip(root))
+          .child(headerTitle))
+        .when(this.concepts.length > 0, e => e.child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).flex_none().text_color(t.muted).child(String(this.concepts.filter(c => c.status !== "deprecated").length))))
         .when(pending.length > 0 && !searching, e => e.child(this.badge(`${pending.length} pending`, t.blocked, t.blocked + "20")))
         .child(div().flex_1())
         .when(deprecatedTotal > 0, e => e.child(
-          div().id("toggle-deprecated").px(6).py(2).rounded(5).text_size(10.5).cursor_pointer()
+          div().id("toggle-deprecated").px(6).py(2).rounded(5).flex_none().text_size(10.5).cursor_pointer()
             .when(this.showDeprecated, b => b.bg(t.selected).text_color(t.foreground))
             .when(!this.showDeprecated, b => b.text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)))
             .on_click((_e, cx) => { this.showDeprecated = !this.showDeprecated; if (searching) this.runSearch(cx); cx.notify(); })
             .child(`Deprecated (${deprecatedTotal})`)))
-        .child(div().id("refresh-concepts").size(22).flex().items_center().justify_center().rounded(5).cursor_pointer()
+        .child(div().id("refresh-concepts").size(22).flex_none().flex().items_center().justify_center().rounded(5).cursor_pointer()
           .text_size(12).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip("Refresh")
           .on_click((_e, cx) => { this.refresh(cx, true); cx.notify(); }).child("↻")))
       .child(h_flex().flex_none().px(10).pb(8).pt(2).gap(6).items_center().border_b(1).border_color(t.border)
