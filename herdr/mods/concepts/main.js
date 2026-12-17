@@ -40,6 +40,29 @@ const locKey = () => {
 
 const joinPath = (a, b) => `${a.replace(/\/+$/, "")}/${b.replace(/^\/+/, "")}`;
 
+// The nearest concepts/index.md from cwd up to the git repository root, so a project folder
+// inside a larger repository keeps its own bundle. Outside git, only cwd is checked.
+// prefix is root relative to the repository root ("" or "sub/dir/"), as git status reports paths.
+// Same as findBundle in mods/concepts-tabs/main.js; keep the two in step.
+async function findBundle(cwd, on) {
+  const top = await exec("git", ["rev-parse", "--show-toplevel", "--show-prefix"], { cwd, on }).catch(() => null);
+  const [repo = "", rel = ""] = top?.code === 0 ? top.stdout.split("\n") : [];
+  const isGit = Boolean(repo.trim());
+  const parts = isGit ? rel.split("/").filter(Boolean) : [];
+  const candidates = [];
+  for (let n = parts.length; n >= 0; n--) {
+    const sub = parts.slice(0, n);
+    candidates.push({ root: isGit ? (n ? joinPath(repo, sub.join("/")) : repo) : cwd, prefix: sub.map(p => p + "/").join("") });
+  }
+  for (const c of candidates) {
+    const bundleDir = joinPath(c.root, "concepts");
+    if (await readTextFile(joinPath(bundleDir, "index.md"), { on }).catch(() => null) !== null)
+      return { found: true, isGit, ...c, bundleDir };
+  }
+  const last = candidates[candidates.length - 1];
+  return { found: false, isGit, ...last, bundleDir: joinPath(last.root, "concepts") };
+}
+
 function displayColumns(text) {
   let columns = text.length;
   for (const glyph of text.match(wideGlyph) ?? []) {
@@ -304,20 +327,12 @@ export default class Concepts extends View {
   }
 
   async resolveBundle(cwd, on) {
-    let root = cwd;
-    let isGit = false;
-    const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on }).catch(() => null);
-    if (top?.code === 0 && top.stdout.trim()) {
-      root = top.stdout.trim();
-      isGit = true;
-    }
-    const bundleDir = joinPath(root, "concepts");
-    const idx = await readTextFile(joinPath(bundleDir, "index.md"), { on }).catch(() => null);
-    if (idx === null) return { available: false, root, isGit, bundleDir, canonicalDir: bundleDir };
+    const { found, isGit, root, prefix, bundleDir } = await findBundle(cwd, on);
+    if (!found) return { available: false, root, prefix, isGit, bundleDir, canonicalDir: bundleDir };
     let canonicalDir = bundleDir;
     const real = await exec("sh", ["-c", 'cd "$1" 2>/dev/null && pwd -P', "real", bundleDir], { on }).catch(() => null);
     if (real?.code === 0 && real.stdout.trim()) canonicalDir = real.stdout.trim();
-    return { available: true, root, isGit, bundleDir, canonicalDir };
+    return { available: true, root, prefix, isGit, bundleDir, canonicalDir };
   }
 
   resetBundleState() {
@@ -432,8 +447,10 @@ export default class Concepts extends View {
         if (resolved.isGit) {
           const st = await exec("git", [...READ, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", "concepts"], { cwd: resolved.root, on }).catch(() => null);
           if (st?.code === 0) {
+            // Porcelain paths are relative to the repository root; keys are relative to the bundle's folder.
             for (const entry of st.stdout.split("\0").filter(Boolean)) {
-              const xy = entry.slice(0, 2), rel = entry.slice(3);
+              const xy = entry.slice(0, 2), path = entry.slice(3);
+              const rel = path.startsWith(resolved.prefix) ? path.slice(resolved.prefix.length) : path;
               const kind = xy === "??" || xy.includes("A") ? "A" : xy.includes("D") ? "D" : "M";
               dirtyMap.set(rel, kind);
             }

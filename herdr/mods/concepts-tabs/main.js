@@ -16,6 +16,28 @@ const store = globalThis[STORE_KEY] ??= {
 const RECENT_MS = 10 * 60 * 1000;
 const joinPath = (a, b) => `${a.replace(/\/+$/, "")}/${b.replace(/^\/+/, "")}`;
 
+// The nearest concepts/index.md from cwd up to the git repository root, so a project folder
+// inside a larger repository keeps its own bundle. Outside git, only cwd is checked.
+// Same as findBundle in mods/concepts/main.js; keep the two in step.
+async function findBundle(cwd, on) {
+  const top = await exec("git", ["rev-parse", "--show-toplevel", "--show-prefix"], { cwd, on }).catch(() => null);
+  const [repo = "", rel = ""] = top?.code === 0 ? top.stdout.split("\n") : [];
+  const isGit = Boolean(repo.trim());
+  const parts = isGit ? rel.split("/").filter(Boolean) : [];
+  const candidates = [];
+  for (let n = parts.length; n >= 0; n--) {
+    const sub = parts.slice(0, n);
+    candidates.push({ root: isGit ? (n ? joinPath(repo, sub.join("/")) : repo) : cwd, prefix: sub.map(p => p + "/").join("") });
+  }
+  for (const c of candidates) {
+    const bundleDir = joinPath(c.root, "concepts");
+    if (await readTextFile(joinPath(bundleDir, "index.md"), { on }).catch(() => null) !== null)
+      return { found: true, isGit, ...c, bundleDir };
+  }
+  const last = candidates[candidates.length - 1];
+  return { found: false, isGit, ...last, bundleDir: joinPath(last.root, "concepts") };
+}
+
 function activeLocation() {
   const space = spaces().find(s => s.active), f = focused();
   const allPanes = panes();
@@ -42,7 +64,7 @@ function lookupProbe(on, cwd) {
   const exact = store.probes.get(key);
   if (exact) return exact;
   if (!cwd) return null;
-  // While probing a subdirectory inside an already-known git repo, reuse the repo probe to avoid UI flicker.
+  // While probing a subdirectory of a folder already known to hold a bundle, reuse its probe to avoid UI flicker.
   let best = null;
   for (const [k, probe] of store.probes) {
     if (!probe?.available || !probe.isGit || !probe.root) continue;
@@ -234,16 +256,8 @@ export default class Tabs extends View {
     this.probing = true;
     cx.spawn(async cx => {
       try {
-        let root = cwd;
-        let isGit = false;
-        const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on }).catch(() => null);
-        if (top?.code === 0 && top.stdout.trim()) {
-          root = top.stdout.trim();
-          isGit = true;
-        }
-        const bundleDir = joinPath(root, "concepts");
-        const idx = await readTextFile(joinPath(bundleDir, "index.md"), { on }).catch(() => null);
-        if (idx === null) {
+        const { found, isGit, root, bundleDir } = await findBundle(cwd, on);
+        if (!found) {
           store.probes.set(key, { checkedAt: Date.now(), available: false, isGit, root, bundleDir, canonicalDir: bundleDir, pendingCount: 0, pendingIds: [] });
           store.version++;
           this.lastStoreVersion = store.version;

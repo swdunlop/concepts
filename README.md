@@ -64,7 +64,7 @@ hits := idx.Search("datastar sse", 10, func(d *Doc) bool { return !d.Deprecated 
 
 ### Herdr shows no Concepts button
 
-The button appears only when the **focused pane's** folder (the same folder Herdr's Files and Changes panels show) is inside a repository with `concepts/index.md`, and Herdr can run a `concepts` at least as new as the mods. Check, in order:
+The button appears only when the **focused pane's** folder (the same folder Herdr's Files and Changes panels show) or one of its parents up to the git repository root has `concepts/index.md`, and Herdr can run a `concepts` at least as new as the mods. Check, in order:
 
 1. **The layout is showing.** `install.sh` doesn't switch layouts; run `herdr-app do layout.switch --name concepts`.
 2. **`concepts` is on Herdr's PATH** (macOS especially). Herdr launched from Finder or the Dock doesn't get your shell's PATH, and it does not search `~/go/bin`, where `go install` puts `concepts`. Link it into a folder Herdr does search:
