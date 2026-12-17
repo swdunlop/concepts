@@ -3,13 +3,14 @@ type: Feature
 title: "Herdr Concepts Panel Integration"
 description: "Personal Herdr layout and GPUI-kit mods that auto-detect OKF concept bundles, surface live agent reads, diff changes, and verify concepts."
 tags: [herdr, ui, review, diff, feature]
-generated: {by: "antigravity/gemini-4-neon", at: "2026-12-12T23:42:36Z"}
+generated: {by: "claude-code/claude-opus-5-5", at: "2026-12-17T21:53:57Z"}
 verified:
   - {by: "human:swdunlop", at: "2026-12-08T03:34:10Z"}
   - {by: "human:swdunlop", at: "2026-12-08T03:35:08Z"}
   - {by: "human:swdunlop", at: "2026-12-08T16:17:32Z"}
   - {by: "human:swdunlop", at: "2026-12-12T22:54:30Z"}
   - {by: "human:swdunlop", at: "2026-12-12T23:43:37Z"}
+  - {by: "human:swdunlop", at: "2026-12-17T21:55:24Z"}
 ---
 
 # Herdr Concepts Panel Integration
@@ -31,8 +32,8 @@ Herdr overwrites its shipped layouts and mods (`main`, `sheet-tabs`) on every st
 
 The **Concepts** tab-bar button appears only when **both** conditions hold on the focused terminal's machine (`on: space.machine`, or the terminal's machine prefix when focusing an overlay/layout terminal block):
 
-1. `concepts/index.md` exists at the git repository root (`git rev-parse --show-toplevel`) or `cwd` fallback, anchored to the focused terminal's live folder (`terminal.show` replacement or focused pane `cwd`, falling back to another terminal pane in the active tab or space before `space.folder`). Checking `index.md` via `readTextFile` immediately after resolving the root avoids spawning the subsequent `sh` canonicalization and `concepts` subprocesses on repositories without a concept bundle.
-2. `concepts` is available on `$PATH` on that machine (verified by running `concepts pending -no-log -json`, which simultaneously populates the pending badge).
+1. `concepts/index.md` exists at the git repository root (`git rev-parse --show-toplevel`) or `cwd` fallback, anchored to the focused terminal's live folder (`terminal.show` replacement or focused pane `cwd`, falling back to another terminal pane in the active tab or space before `space.folder`). Checking `index.md` via `readTextFile` immediately after resolving the root avoids spawning the subsequent `sh` canonicalization and `concepts` subprocesses on repositories without a concept bundle. Herdr reports the cwd of the pane's own shell, so a pane whose shell started in `~` and launched a nested shell or agent inside the repository still reads as `~`.
+2. `concepts` is available on `$PATH` on that machine (verified by running `concepts pending -no-log -json`, which simultaneously populates the pending badge). That is Herdr's own `$PATH`, not the user's shell's: on macOS the app's PATH includes `~/.local/bin` and `/opt/homebrew/bin` but not `~/go/bin`, where `go install` places `concepts`. A `concepts` older than the mods also fails this check, since it rejects `-no-log`.
 
 While probing a subdirectory inside an already-known git repository, `concepts-tabs` reuses the cached repo probe to avoid button flicker and `concepts` preserves the open concept detail, diff, search, and folder watch unless `git rev-parse --show-toplevel` resolves to a different bundle. Switching to a pane or space that lacks either condition hides the **Concepts** button and automatically closes the panel if it was showing `concepts`.
 

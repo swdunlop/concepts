@@ -28,6 +28,15 @@ Copy the three skill directories into your agent harness skills folder:
 cp -r skills/init-concepts skills/build-concepts skills/prune-concepts ~/.agents/skills/
 ```
 
+### Herdr Panel
+
+[`herdr/`](herdr/) adds a **Concepts** panel to [Herdr](https://herdr.dev) through a personal layout and two mods. Link them into `~/.config/herdr-app` (on Linux and macOS alike), then show the layout once per host:
+
+```sh
+./herdr/install.sh
+herdr-app do layout.switch --name concepts
+```
+
 ## CLI Usage
 
 ```sh
@@ -50,6 +59,22 @@ idx := search.New([]search.Entry[*Doc]{
 })
 hits := idx.Search("datastar sse", 10, func(d *Doc) bool { return !d.Deprecated })
 ```
+
+## Troubleshooting
+
+### Herdr shows no Concepts button
+
+The button appears only when the **focused pane's** folder (the same folder Herdr's Files and Changes panels show) is inside a repository with `concepts/index.md`, and Herdr can run a `concepts` at least as new as the mods. Check, in order:
+
+1. **The layout is showing.** `install.sh` doesn't switch layouts; run `herdr-app do layout.switch --name concepts`.
+2. **`concepts` is on Herdr's PATH** (macOS especially). Herdr launched from Finder or the Dock doesn't get your shell's PATH, and it does not search `~/go/bin`, where `go install` puts `concepts`. Link it into a folder Herdr does search:
+
+   ```sh
+   ln -s ~/go/bin/concepts ~/.local/bin/concepts
+   ```
+
+3. **`concepts` is current.** The mods pass `-no-log`; an older binary rejects it and the button stays hidden. Reinstall with `go install swdunlop.dev/concepts@latest`.
+4. **The pane's folder is the repository.** Herdr reports the folder of the pane's own shell. If that shell started in `~` and a nested shell or program changed into the repository, Herdr still sees `~`; focus a pane whose shell is in the repository.
 
 ## License
 
