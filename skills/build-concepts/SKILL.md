@@ -43,6 +43,7 @@ A concept documents **what is true and accepted**—accepted principles, observe
 ## Structure, links, and prose
 
 - Favor structural markdown (headings, lists, tables, fenced code) over long prose.
+- **No hard wraps**: write each paragraph and each list item on one line; never break lines at a column. Leave the wrapping of text you are not otherwise changing alone, so a diff shows only what changed in meaning; rewrap an existing concept only as a formatting change of its own.
 - One concept per idea. A document that narrates several designs links to one concept per part rather than absorbing them.
 - **Links**:
   - Body links are relative to the linking document (e.g., `[core](../architecture/core.md)`).
