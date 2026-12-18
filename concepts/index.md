@@ -14,6 +14,7 @@ description: "Architecture, principles, observed research, and built behavior of
 # Features
 
 * [CLI JSON Output and Access Logging](features/cli-json-and-access-log.md) - Structured -json responses and always-on JSONL access telemetry in the concepts CLI for editors, panels, and remote clients.
+* [Herdr Concepts Panel Integration](features/herdr-concepts-panel.md) - Personal Herdr layout and GPUI-kit mods that auto-detect OKF concept bundles, surface live agent reads, diff changes, and verify concepts.
 
 # Concepts
 
