@@ -1,6 +1,6 @@
 // OKF v0.3 Concepts browser, live agent-access monitor, diff viewer, and verifier for Herdr.
-import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list, TextView, Editor, EditorState } from "gpui-base";
+import { View, div, svg, list } from "gpui-kit";
+import { v_flex, h_flex, InputState, Input, Scrollbar, TextView, Editor, EditorState } from "gpui-base";
 import { spaces, panes, agents, terminals, focused, exec, readTextFile, watchFolder, home, theme, settings, window, props, run, checking, notify } from "herdr";
 
 // Shared VM state between the tab-bar button (concepts-tabs) and this panel (concepts).
@@ -15,7 +15,6 @@ const store = globalThis[STORE_KEY] ??= {
 
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
 const RECENT_MS = 10 * 60 * 1000;
-const wideGlyph = /[\p{Ideographic}\p{Emoji_Presentation}\p{Extended_Pictographic}\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\ufe10-\ufe19\ufe30-\ufe6f\uff01-\uff60\uffe0-\uffe6]/gu;
 
 function location() {
   const space = spaces().find(s => s.active), f = focused();
@@ -63,15 +62,7 @@ async function findBundle(cwd, on) {
   return { found: false, isGit, ...last, bundleDir: joinPath(last.root, "concepts") };
 }
 
-function displayColumns(text) {
-  let columns = text.length;
-  for (const glyph of text.match(wideGlyph) ?? []) {
-    if (glyph.length === 1) columns++;
-  }
-  return columns;
-}
-
-const rowHeight = size => Math.ceil(size * 1.8);
+const ROW_LINE = 1.8;               // diff line height, as a multiple of the font size
 const charWidth = size => size * 0.64;
 const untab = text => text.replace(/[^\t]*\t/g, s => s.slice(0, -1).padEnd((s.length - 1) - (s.length - 1) % 4 + 4));
 
@@ -164,7 +155,7 @@ export default class Concepts extends View {
     this.diffMode = "working";      // "working" | "verified" | "commit"
     this.diffLabel = "";
     this.rows = [];
-    this.longest = 0;
+    this.rowsGen = 0;               // bumped per diff so the measured list drops stale row heights
     this.gutterChars = 4;
     this.editor = null;
     this.lintIssues = [];
@@ -706,7 +697,7 @@ export default class Concepts extends View {
 
   setLines(lines) {
     this.rows = diffRows(lines);
-    this.longest = Math.max(0, ...this.rows.map(row => displayColumns(row.text)));
+    this.rowsGen++;
     this.gutterChars = Math.max(4, String(Math.max(0, ...this.rows.map(row => row.number ?? 0))).length);
   }
 
@@ -792,14 +783,15 @@ export default class Concepts extends View {
 
   gutter(size) { return Math.ceil(this.gutterChars * charWidth(size)) + 2; }
 
+  // Rows wrap to the panel width. The text column is a flex child beside a fixed gutter, so wrapped
+  // lines stay indented under the text and the line-number marker stands alone in its column.
   diffRow({ kind, number, text }, t, size) {
-    const height = rowHeight(size);
-    if (kind === "@") return div().w_full().px(12).h(height).flex_none().truncate().bg(t.raised).text_color(t.dim).child(text);
-    return h_flex().w_full().h(height).flex_none().gap(10)
+    if (kind === "@") return div().w_full().px(12).line_height(ROW_LINE).bg(t.raised).text_color(t.dim).child(text);
+    return h_flex().w_full().items_start().gap(10).pr(12).line_height(ROW_LINE)
       .when(kind === "+", e => e.bg(t.ansi2 + "18"))
       .when(kind === "-", e => e.bg(t.ansi1 + "18"))
       .child(div().w(this.gutter(size)).flex_none().text_right().text_color(t.dim).child(number === undefined ? "" : String(number)))
-      .child(div().flex_1().min_w(0).truncate().child(text));
+      .child(div().flex_1().min_w(0).child(text));
   }
 
   badge(label, color, bg) {
@@ -975,10 +967,8 @@ export default class Concepts extends View {
           .child(Scrollbar.vertical("concepts-md-scroll").absolute().inset_0())))
       .when(this.detailTab === "diff", el => el.child(
         div().flex_1().min_h(0).relative().font_family(settings().font_family ?? "JetBrains Mono").text_size(size)
-          .child(div().id("concepts-diff-x").size_full().overflow_x_scrollbar()
-            .child(div().w_full().min_w(Math.max(300, this.longest * charWidth(size) + this.gutter(size) + 20)).h_full()
-              .child(v_virtual_list("concepts-diff", this.rows.length, rowHeight(size), i => String(i),
-                range => this.rows.slice(range.start, range.end).map(row => this.diffRow(row, t, size))).size_full())))
+          .child(list("concepts-diff", this.rows.length, i => `${this.rowsGen}:${i}`,
+            i => this.diffRow(this.rows[i], t, size)).size_full())
           .child(Scrollbar.vertical("concepts-diff").viewport_from_layout().absolute().inset_0())))
       .when(this.detailTab === "source", el => el.child(
         this.editor

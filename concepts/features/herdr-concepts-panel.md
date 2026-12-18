@@ -3,7 +3,7 @@ type: Feature
 title: "Herdr Concepts Panel Integration"
 description: "Personal Herdr layout and GPUI-kit mods that auto-detect OKF concept bundles, surface live agent reads, diff changes, and verify concepts."
 tags: [herdr, ui, review, diff, feature]
-generated: {by: "claude-code/claude-opus-5-5", at: "2026-12-17T23:34:36Z"}
+generated: {by: "claude-code/claude-opus-5-5", at: "2026-12-18T16:43:35Z"}
 verified:
   - {by: "human:swdunlop", at: "2026-12-08T03:34:10Z"}
   - {by: "human:swdunlop", at: "2026-12-08T03:35:08Z"}
@@ -42,7 +42,7 @@ While probing a subdirectory of a folder already known to hold a bundle, `concep
 
 - **List view**: Shows `Concepts · <repo>` in the header (with the resolved root path as a tooltip) whenever the resolved repository leaf differs from the active space name. Groups **Pending review** at top (with **Approve all** and per-row **Approve**) above **Verified** and toggleable **Deprecated**, with BM25 search via `concepts search -no-log -unverified -json`.
 - **Live agent activity**: Watches `~/.local/state/concepts` locally (and tails the remote state file over SSH on remote spaces) for [JSONL access events](cli-json-and-access-log.md). Maps `HC_TERMINAL_ID` back to `agents()`, `panes()`, or `terminals()` to badge which agent read or searched a concept, highlights recently accessed rows inline, pulses a dot on the tab-bar button, and exposes a collapsible **Agent activity** strip with clickable concept navigation, clickable agent-terminal focus (`pane.focus`), and a **Clear** button.
-- **Detail view**: Offers **`Read`** (`TextView.markdown` with in-bundle relative `.md` link navigation), **`Diff`** (`v_virtual_list` unified diff), and **`Source`** (read-only Markdown `Editor` showing raw frontmatter). Defaults to **`Diff`** for pending or uncommitted concepts and **`Read`** for clean verified concepts.
+- **Detail view**: Offers **`Read`** (`TextView.markdown` with in-bundle relative `.md` link navigation), **`Diff`** (unified diff in a measured `list` whose lines wrap to the panel width, continuation lines indented past the line-number gutter so the number stands alone in its column; no horizontal scrolling), and **`Source`** (read-only Markdown `Editor` showing raw frontmatter). Defaults to **`Diff`** for pending or uncommitted concepts and **`Read`** for clean verified concepts.
 - **Smart diff baselines**: Defaults to **Working** (working tree vs `HEAD`) when dirty, **Verified** (diff from the commit at/before the latest `human:` verification timestamp to working tree/`HEAD`, or full `+` lines if never verified) when clean and pending, and **Commit** (the latest git commit touching the file) when clean and verified. All three baselines are switchable via selector pills.
 
 ## Verification and Git Commit Control
